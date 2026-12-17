@@ -48,7 +48,10 @@ export function driverDostFlagSet(): boolean {
 function redirectPending(): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    return window.sessionStorage.getItem(REDIRECT_FLAG) === '1';
+    return (
+      window.sessionStorage.getItem(REDIRECT_FLAG) === '1' ||
+      window.localStorage.getItem(REDIRECT_FLAG) === '1'
+    );
   } catch {
     return false;
   }
@@ -56,8 +59,13 @@ function redirectPending(): boolean {
 
 function setRedirectPending(value: boolean): void {
   try {
-    if (value) window.sessionStorage.setItem(REDIRECT_FLAG, '1');
-    else window.sessionStorage.removeItem(REDIRECT_FLAG);
+    if (value) {
+      window.sessionStorage.setItem(REDIRECT_FLAG, '1');
+      window.localStorage.setItem(REDIRECT_FLAG, '1');
+    } else {
+      window.sessionStorage.removeItem(REDIRECT_FLAG);
+      window.localStorage.removeItem(REDIRECT_FLAG);
+    }
   } catch {
     // ignore storage errors
   }
@@ -101,14 +109,9 @@ export async function completeDriverDostRedirect(): Promise<void> {
   }
 }
 
-function preferRedirectSignIn(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    if (window.matchMedia?.('(display-mode: standalone)').matches) return true;
-  } catch {
-    // ignore
-  }
-  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent ?? '');
+/** Warm up the Firebase Auth code so the sign-in popup opens in the tap gesture. */
+export async function preloadDriverDostAuth(): Promise<void> {
+  await loadAuth();
 }
 
 async function loadAuth(): Promise<FirebaseAuth | null> {
@@ -123,6 +126,7 @@ async function loadAuth(): Promise<FirebaseAuth | null> {
         const app = getApps().find((item) => item.name === 'munshi-driver-dost') ??
           initializeApp(FIREBASE_CONFIG, 'munshi-driver-dost');
         const auth = authMod.getAuth(app);
+        const hadPendingRedirect = redirectPending();
         try {
           const redirectResult = await authMod.getRedirectResult(auth);
           const user = redirectResult?.user;
@@ -133,6 +137,12 @@ async function loadAuth(): Promise<FirebaseAuth | null> {
               await authMod.signOut(auth).catch(() => undefined);
               setFlag(false);
             }
+          } else if (hadPendingRedirect) {
+            const error = new Error('Google sign-in returned without a result') as Error & {
+              code?: string;
+            };
+            error.code = 'redirect_no_result';
+            saveRedirectError(error);
           }
           setRedirectPending(false);
         } catch (error) {
@@ -206,11 +216,6 @@ export async function connectDriverDost(): Promise<DriverDostUser | null> {
   const mod = await import('firebase/auth');
   const provider = new mod.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  if (preferRedirectSignIn()) {
-    setRedirectPending(true);
-    await mod.signInWithRedirect(auth, provider);
-    return null;
-  }
   try {
     const result = await mod.signInWithPopup(auth, provider);
     const user = result.user;
@@ -258,6 +263,7 @@ export type DriverDostErrorKey =
   | 'dd.errSession'
   | 'dd.errRead'
   | 'dd.errTimeout'
+  | 'dd.errNoResult'
   | 'dd.errGeneric';
 
 export function driverDostErrorKey(error: unknown): DriverDostErrorKey {
@@ -269,6 +275,7 @@ export function driverDostErrorKey(error: unknown): DriverDostErrorKey {
   if (code === 'auth/popup-blocked') return 'dd.errPopup';
   if (code === 'auth/network-request-failed') return 'dd.errNetwork';
   if (code === 'auth/timeout') return 'dd.errTimeout';
+  if (code === 'redirect_no_result') return 'dd.errNoResult';
   if (code === 'auth/internal-error' || code === 'auth/web-storage-unsupported') return 'dd.errTimeout';
   if (code === 'not_owner' || code === 'driver_dost_forbidden' || message.includes('owner account')) {
     return 'dd.errNotOwner';

@@ -22,6 +22,7 @@ import {
   driverDostErrorDetail,
   driverDostErrorKey,
   formatDriverDostAmount,
+  preloadDriverDostAuth,
   takeDriverDostRedirectError,
   type DriverDostUser,
 } from '../lib/driverDost';
@@ -100,6 +101,10 @@ export function SettingsView(props: {
   };
 
   useEffect(() => {
+    void preloadDriverDostAuth();
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
@@ -150,6 +155,8 @@ export function SettingsView(props: {
       const status = await api.driverDostStatus();
       if (!status.connected) {
         setDdUser(null);
+        setDdErrorKey('dd.errSession');
+        setDdErrorDetail('Google sign-in succeeded but Munshi received no Driver Dost token. Please try again.');
         return;
       }
       await loadDriverDostSummary(true);

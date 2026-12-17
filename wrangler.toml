@@ -12,7 +12,7 @@ not_found_handling = "single-page-application"
 [[d1_databases]]
 binding = "DB"
 database_name = "munshi-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "b7c3193d-a92f-4af3-ad1e-c5e86be6172c"
 migrations_dir = "migrations"
 
 [vars]

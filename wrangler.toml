@@ -17,7 +17,7 @@ migrations_dir = "migrations"
 
 [vars]
 APP_NAME = "Munshi"
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 [triggers]
 crons = ["0 1 * * *", "0 13 * * *"]

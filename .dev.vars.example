@@ -4,6 +4,6 @@ MUNSHI_PASSCODE="change-me-to-a-long-random-passphrase"
 SESSION_SECRET="change-me-to-a-long-random-string"
 GEMINI_API_KEY=""
 # Optional: restrict AI calls to a specific model
-GEMINI_MODEL="gemini-2.5-flash"
+GEMINI_MODEL="gemini-3.5-flash-lite"
 # Optional: local UI preview without a Gemini key (replies with a labelled preview message)
 # DEV_FAKE_AI="true"

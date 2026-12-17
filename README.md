@@ -44,7 +44,7 @@ Cloudflare Worker (Hono)
 
 - **Frontend:** React 19, Vite, TypeScript, lucide icons, hand-written CSS (no UI framework).
 - **Backend:** Cloudflare Workers, Hono, D1 migrations in `migrations/`.
-- **AI:** Google Gemini free tier (`gemini-2.5-flash`, configurable). Function calling for tools.
+- **AI:** Google Gemini free tier (`gemini-3.5-flash-lite`, configurable via `GEMINI_MODEL`). Function calling for tools.
 - **Voice:** browser Web Speech API (`SpeechRecognition` + `speechSynthesis`), so there is no paid speech service.
 
 ## Repository layout

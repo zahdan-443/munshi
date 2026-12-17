@@ -131,7 +131,7 @@ npm run cf -- secret put GEMINI_API_KEY
 
 Or in the dashboard: **Workers & Pages → munshi → Settings → Variables and Secrets → Add** (type **Secret**).
 
-Optional: set `GEMINI_MODEL` as a plain variable in `wrangler.toml` (default `gemini-2.5-flash`). If free-tier limits hit, try `gemini-2.5-flash-lite` or wait a minute.
+Optional: set `GEMINI_MODEL` as a plain variable in `wrangler.toml` (default `gemini-3.5-flash-lite`). If free-tier limits hit or a model is retired, choose another model from https://ai.google.dev/gemini-api/docs/models or wait a minute.
 
 Get a Gemini API key at https://aistudio.google.com/apikey → **Create API key**. Copy it straight into the secret prompt.
 

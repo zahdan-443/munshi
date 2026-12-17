@@ -1,0 +1,7 @@
+# Munshi local development secrets
+# Copy this file to .dev.vars and fill in real values. Never commit .dev.vars.
+MUNSHI_PASSCODE="change-me-to-a-long-random-passphrase"
+SESSION_SECRET="change-me-to-a-long-random-string"
+GEMINI_API_KEY=""
+# Optional: restrict AI calls to a specific model
+GEMINI_MODEL="gemini-2.5-flash"

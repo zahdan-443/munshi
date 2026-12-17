@@ -1,0 +1,38 @@
+{
+  "name": "munshi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Munshi (منشی) — a free, open-source personal AI chief of staff for Warraich Goods Transport Company.",
+  "scripts": {
+    "dev": "vite",
+    "dev:worker": "wrangler dev",
+    "build": "vite build",
+    "build:worker": "wrangler deploy --dry-run --outdir dist/worker",
+    "deploy": "pnpm build && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply munshi-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply munshi-db --remote",
+    "db:seed:local": "wrangler d1 execute munshi-db --local --file=./scripts/seed.sql",
+    "db:seed:remote": "wrangler d1 execute munshi-db --remote --file=./scripts/seed.sql",
+    "lint": "tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "test": "vitest run",
+    "check": "pnpm lint && pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "hono": "^4.7.0",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250620.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.4",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.3",
+    "vitest": "^3.1.1",
+    "wrangler": "^4.20.0"
+  }
+}

@@ -1,0 +1,23 @@
+name = "munshi"
+main = "src/worker/index.ts"
+compatibility_date = "2025-06-20"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[assets]
+directory = "./dist/client"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "munshi-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+APP_NAME = "Munshi"
+GEMINI_MODEL = "gemini-2.5-flash"
+
+[triggers]
+crons = ["0 1 * * *", "0 13 * * *"]

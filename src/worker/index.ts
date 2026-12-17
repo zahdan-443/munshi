@@ -28,6 +28,16 @@ registerApi(app);
 
 app.all('/api/*', (c) => c.json({ error: 'not_found', message: 'API route not found.' }, 404));
 
+// Serve the SPA shell for any other GET path (e.g. /verify links or deep links).
+app.get('*', async (c) => {
+  const url = new URL(c.req.url);
+  url.pathname = '/';
+  url.search = '';
+  return c.env.ASSETS.fetch(new Request(url.toString(), { method: 'GET', headers: c.req.raw.headers }));
+});
+
+app.notFound((c) => c.text('Not found', 404));
+
 export default {
   fetch: app.fetch,
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

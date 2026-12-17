@@ -198,10 +198,12 @@ The app opens full-screen with the Munshi icon and keeps working offline for the
 ### Test the scheduled briefing locally
 
 ```bash
-npm run cf -- dev --test-scheduled
+npm run dev:worker
 # in another terminal:
-curl "http://localhost:8787/__scheduled?cron=0+1+*+*+*"
+curl "http://localhost:8787/cdn-cgi/local/scheduled"
 ```
+
+Then sign in and open the chat tab: the new briefing card appears and the dot on the chat tab clears once read.
 
 ---
 

@@ -410,6 +410,7 @@ const roman: Dict = {
   'knowledge.entryContent': 'Tafseel',
   'knowledge.tags': 'Tags',
   'knowledge.source': 'Source',
+  'knowledge.rateNote': 'Yahan freight rate ke rules save na karein — Munshi kabhi rate nahi batata; har rate aap khud decide karte hain.',
   'settings.title': 'Settings',
   'settings.language': 'Zaban',
   'settings.languageHint': 'Munshi isi zaban mein jawab deta hai. Interface bhi badal jata hai.',

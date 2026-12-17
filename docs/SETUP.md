@@ -6,6 +6,19 @@ Everything here can be done from an Android/iPhone browser and a terminal app (f
 
 ---
 
+## Recommended path when you only have a phone
+
+The local Cloudflare runtime (workerd) does not support Android, so local `wrangler dev` cannot run on a phone. The reliable phone-only flow is:
+
+1. Push the code to GitHub (§1).
+2. Create the D1 database and set secrets using the `npm run cf -- ...` commands below (they call the Cloudflare API and do not need workerd), or do the same clicks in the Cloudflare dashboard.
+3. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to **GitHub → repo → Settings → Secrets and variables → Actions**.
+4. Let the **Deploy to Cloudflare** workflow (§5) build, test, migrate and deploy on every push to `main`.
+
+All `npm run ...` scripts call Node directly, so they also work in terminals that do not have `/usr/bin/env` (like some Android proot shells). Tests (`npm test`, `npm run lint`, `npm run build`) all run on the phone.
+
+---
+
 ## 0. What you need
 
 | Thing | Where | Cost |
@@ -57,7 +70,7 @@ git push -u origin main
 Option A — browser login (simplest on the same phone):
 
 ```bash
-npx wrangler login
+npm run cf -- login
 ```
 
 Open the printed URL in the phone browser, approve access, and wait for the “Successfully logged in” message. If the localhost callback fails on your device, use Option B.
@@ -76,7 +89,7 @@ Option B — API token (works everywhere):
 
 ```bash
 export CLOUDFLARE_API_TOKEN="paste-token-here"
-npx wrangler whoami
+npm run cf -- whoami
 ```
 
 `wrangler whoami` prints your account ID. If you need it for GitHub Actions, copy it.
@@ -86,7 +99,7 @@ npx wrangler whoami
 ## 3. Create the D1 database
 
 ```bash
-npx wrangler d1 create munshi-db
+npm run cf -- d1 create munshi-db
 ```
 
 Wrangler prints a `database_id`. Open `wrangler.toml` and replace:
@@ -98,8 +111,8 @@ database_id = "REPLACE_WITH_D1_DATABASE_ID"
 with the printed ID. Then apply the schema and seed the website business knowledge:
 
 ```bash
-npx wrangler d1 migrations apply munshi-db --remote
-npx wrangler d1 execute munshi-db --remote --file=./scripts/seed.sql
+npm run db:migrate:remote
+npm run db:seed:remote
 ```
 
 You can also do this from the Cloudflare dashboard: **Storage & Databases → D1 → Create database** named `munshi-db`, then paste the migrations/seed files into the D1 console.
@@ -111,9 +124,9 @@ You can also do this from the Cloudflare dashboard: **Storage & Databases → D1
 With `wrangler` (each command prompts for the value, hidden):
 
 ```bash
-npx wrangler secret put MUNSHI_PASSCODE
-npx wrangler secret put SESSION_SECRET
-npx wrangler secret put GEMINI_API_KEY
+npm run cf -- secret put MUNSHI_PASSCODE
+npm run cf -- secret put SESSION_SECRET
+npm run cf -- secret put GEMINI_API_KEY
 ```
 
 Or in the dashboard: **Workers & Pages → munshi → Settings → Variables and Secrets → Add** (type **Secret**).
@@ -127,11 +140,11 @@ Get a Gemini API key at https://aistudio.google.com/apikey → **Create API key*
 ## 5. Deploy
 
 ```bash
-pnpm install
-pnpm deploy
+npm install
+npm run deploy
 ```
 
-`pnpm deploy` builds the PWA (`dist/client`) and uploads the Worker + assets + D1 binding. The last line prints your free URL, e.g.:
+`npm run deploy` builds the PWA (`dist/client`) and uploads the Worker + assets + D1 binding. The last line prints your free URL, e.g.:
 
 ```
 https://munshi.your-subdomain.workers.dev
@@ -139,14 +152,16 @@ https://munshi.your-subdomain.workers.dev
 
 Open it on your phone. You should see the Munshi login screen.
 
-### Alternative: deploy from GitHub Actions (no terminal needed later)
+### Deploy from GitHub Actions (recommended for phone-only use)
 
-The workflow `.github/workflows/deploy.yml` deploys on every push to `main` when these repository secrets exist (**GitHub repo → Settings → Secrets and variables → Actions**):
+The workflow `.github/workflows/deploy.yml` runs tests, applies D1 migrations and deploys on every push to `main` when these repository secrets exist (**GitHub repo → Settings → Secrets and variables → Actions**):
 
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
 
-It also needs the real `database_id` in `wrangler.toml` (committed to GitHub). Secrets never go into the repo.
+It also needs the real `database_id` in `wrangler.toml` (committed to GitHub). Secrets never go into the repo. You can also trigger it manually from the **Actions** tab → **Deploy to Cloudflare** → **Run workflow**.
+
+After the first successful deploy, run the seed once (if the workflow ran migrations on an empty database, seed it locally with `npm run db:seed:remote` or paste `scripts/seed.sql` into the D1 dashboard console).
 
 ---
 
@@ -183,7 +198,7 @@ The app opens full-screen with the Munshi icon and keeps working offline for the
 ### Test the scheduled briefing locally
 
 ```bash
-npx wrangler dev --test-scheduled
+npm run cf -- dev --test-scheduled
 # in another terminal:
 curl "http://localhost:8787/__scheduled?cron=0+1+*+*+*"
 ```
@@ -195,13 +210,14 @@ curl "http://localhost:8787/__scheduled?cron=0+1+*+*+*"
 | Symptom | Fix |
 | --- | --- |
 | Login screen says “Munshi is not configured yet” | Set `MUNSHI_PASSCODE` and `SESSION_SECRET` (each at least 16 chars for the secret) and redeploy. |
-| Settings says “Gemini key is not set yet” | `npx wrangler secret put GEMINI_API_KEY` then `pnpm deploy`. |
+| Settings says “Gemini key is not set yet” | `npm run cf -- secret put GEMINI_API_KEY` then `npm run deploy`. |
 | “Gemini free limit reached” | Wait a minute and retry; free tier has per-minute/per-day limits. Optionally change `GEMINI_MODEL`. |
 | “Gemini rejected the API key” | Re-copy the key from AI Studio, put it again with `wrangler secret put`, redeploy. |
 | Mic button says voice input is not available | Use Chrome on Android or Safari on iOS; in-app browsers (WhatsApp/Facebook) often block the microphone. Open the URL in the real browser or the installed PWA. |
 | Urdu or Roman Urdu voice sounds wrong | Install Urdu text-to-speech voices in phone settings (see §7); Roman Urdu tries Hindi/Indian English voices first, then English. |
 | `wrangler d1 create` complains about the placeholder ID | You can still run it if wrangler accepts the name; otherwise create the DB in the dashboard and paste its ID into `wrangler.toml`. |
-| Forgot passcode | `npx wrangler secret put MUNSHI_PASSCODE` with a new value. Existing sessions stay valid until they expire; rotate `SESSION_SECRET` too to sign everyone out. |
+| Local `wrangler dev` fails on Android with “Unsupported platform” | Local Workers runtime (workerd) does not support Android. Deploy through GitHub Actions or from a Linux/Mac/Windows machine; the Node-based tests (`npm test`) still run on the phone. |
+| Forgot passcode | `npm run cf -- secret put MUNSHI_PASSCODE` with a new value. Existing sessions stay valid until they expire; rotate `SESSION_SECRET` too to sign everyone out. |
 
 ---
 

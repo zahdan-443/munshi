@@ -154,7 +154,7 @@ export function textForSpeech(markdown: string): string {
 const TTS_LANG: Record<Language, string[]> = {
   en: ['en-PK', 'en-IN', 'en-GB', 'en-US', 'en'],
   ur: ['ur-PK', 'ur-IN', 'ur', 'hi-IN', 'hi'],
-  roman: ['hi-IN', 'en-IN', 'en-PK', 'en-GB', 'en-US', 'en'],
+  roman: ['en-PK', 'en-IN', 'en-GB', 'en-US', 'hi-IN', 'hi', 'en'],
 };
 
 function pickVoice(language: Language): SpeechSynthesisVoice | null {

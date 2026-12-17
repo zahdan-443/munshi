@@ -5,3 +5,5 @@ SESSION_SECRET="change-me-to-a-long-random-string"
 GEMINI_API_KEY=""
 # Optional: restrict AI calls to a specific model
 GEMINI_MODEL="gemini-2.5-flash"
+# Optional: local UI preview without a Gemini key (replies with a labelled preview message)
+# DEV_FAKE_AI="true"

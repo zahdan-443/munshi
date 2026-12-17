@@ -20,7 +20,7 @@ Munshi holds business and personal notes, so it is designed to be **owner-only**
 
 ## Web security
 
-- Strict Content-Security-Policy: `default-src 'self'`, no inline scripts, no third-party scripts, `connect-src 'self'`, `frame-ancestors 'none'`.
+- Strict Content-Security-Policy: `default-src 'self'`, no inline scripts, no third-party scripts, `connect-src 'self'`, `frame-ancestors 'none'`. It is sent both by the Worker and via `public/_headers` for static assets.
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` allows only the microphone on this origin.
 - All SQL uses bound parameters through D1 prepared statements.
 - The client renders chat markdown with React elements (no `dangerouslySetInnerHTML`).

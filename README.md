@@ -63,15 +63,15 @@ docs/ROADMAP.md               What is next (Driver Dost read-only, backups, …)
 
 ## Quick local development
 
-Requires Node 20+ (Node 26 tested) and pnpm.
+Requires Node 20+ (Node 26 tested) and npm.
 
 ```bash
-pnpm install
+npm install
 cp .dev.vars.example .dev.vars     # then edit .dev.vars with long random secrets
-pnpm db:migrate:local
-pnpm db:seed:local
-pnpm dev:worker                    # Worker + local D1 on http://localhost:8787
-pnpm build                         # builds the PWA into dist/client
+npm run db:migrate:local
+npm run db:seed:local
+npm run dev:worker                    # Worker + local D1 on http://localhost:8787
+npm run build                      # builds the PWA into dist/client
 ```
 
 For fast UI-only testing without a Gemini key, set `DEV_FAKE_AI=true` in `.dev.vars` — the chat replies with a clearly-labelled preview message in the chosen language.
@@ -79,7 +79,7 @@ For fast UI-only testing without a Gemini key, set `DEV_FAKE_AI=true` in `.dev.v
 Quality checks:
 
 ```bash
-pnpm check        # TypeScript (client + worker), Vitest, production build
+npm run check     # TypeScript (client + worker), Vitest, production build
 ```
 
 ## Deploy to Cloudflare ($0)
@@ -87,14 +87,14 @@ pnpm check        # TypeScript (client + worker), Vitest, production build
 See **[docs/SETUP.md](docs/SETUP.md)** for a phone-friendly walkthrough. Short version:
 
 ```bash
-npx wrangler login                      # or export CLOUDFLARE_API_TOKEN
-npx wrangler d1 create munshi-db        # copy database_id into wrangler.toml
-npx wrangler d1 migrations apply munshi-db --remote
-npx wrangler d1 execute munshi-db --remote --file=./scripts/seed.sql
-npx wrangler secret put MUNSHI_PASSCODE
-npx wrangler secret put SESSION_SECRET
-npx wrangler secret put GEMINI_API_KEY
-pnpm deploy                             # https://munshi.<your-subdomain>.workers.dev
+npm run cf -- login                     # or export CLOUDFLARE_API_TOKEN
+npm run cf -- d1 create munshi-db       # copy database_id into wrangler.toml
+npm run db:migrate:remote
+npm run db:seed:remote
+npm run cf -- secret put MUNSHI_PASSCODE
+npm run cf -- secret put SESSION_SECRET
+npm run cf -- secret put GEMINI_API_KEY
+npm run deploy                          # https://munshi.<your-subdomain>.workers.dev
 ```
 
 Then open the URL on your phone, sign in with your passcode, and **Add to Home screen**.

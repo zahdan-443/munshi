@@ -35,6 +35,11 @@ import {
 } from '../db';
 import type { Env } from '../env';
 import { AiNotConfiguredError, AiRequestError, runAssistant } from '../ai/gemini';
+import {
+  DriverDostError,
+  getDriverDostStatus,
+  getDriverDostSummary,
+} from '../driverDost';
 import { asNumber, asString, now } from '../utils';
 
 type App = Hono<{ Bindings: Env }>;
@@ -61,7 +66,27 @@ async function readBody(c: Context<{ Bindings: Env }>): Promise<Record<string, u
   }
 }
 
-function errorJson(c: Context<{ Bindings: Env }>, status: 400 | 401 | 404 | 409 | 429 | 500 | 502 | 503, error: string, message: string) {
+function driverDostToken(c: Context<{ Bindings: Env }>): string {
+  const raw = c.req.header('x-driver-dost-token') ?? '';
+  const token = raw.trim();
+  return token.length > 0 && token.length <= 8192 ? token : '';
+}
+
+function driverDostErrorResponse(c: Context<{ Bindings: Env }>, error: unknown) {
+  if (error instanceof DriverDostError) {
+    const status = error.status === 401 || error.status === 403 ? error.status : 502;
+    return errorJson(c, status, error.code, error.message);
+  }
+  console.error('driver dost error', error);
+  return errorJson(c, 502, 'driver_dost_error', 'Could not read Driver Dost right now. Please try again.');
+}
+
+function errorJson(
+  c: Context<{ Bindings: Env }>,
+  status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 502 | 503,
+  error: string,
+  message: string,
+) {
   return c.json({ error, message }, status);
 }
 
@@ -127,7 +152,9 @@ export function registerApi(app: App): void {
     const history = await getMessages(c.env.DB, chat.id, 30);
 
     try {
-      const result = await runAssistant(c.env, history, language);
+      const result = await runAssistant(c.env, history, language, {
+        driverDostToken: driverDostToken(c) || undefined,
+      });
       await addMessage(c.env.DB, chat.id, 'assistant', result.text, {
         toolCalls: result.toolCalls,
       });
@@ -141,6 +168,36 @@ export function registerApi(app: App): void {
       }
       console.error('chat error', error);
       return errorJson(c, 500, 'server_error', 'Munshi could not reply just now. Please try again.');
+    }
+  });
+
+  // ---------- Driver Dost (read-only) ----------
+  app.get('/api/driver-dost/status', async (c) => {
+    const token = driverDostToken(c);
+    if (!token) return c.json({ connected: false });
+    try {
+      const status = await getDriverDostStatus(token);
+      return c.json(status);
+    } catch (error) {
+      return driverDostErrorResponse(c, error);
+    }
+  });
+
+  app.get('/api/driver-dost/summary', async (c) => {
+    const token = driverDostToken(c);
+    if (!token) {
+      return errorJson(
+        c,
+        400,
+        'not_connected',
+        'Driver Dost is not connected. Connect it in Settings first.',
+      );
+    }
+    try {
+      const summary = await getDriverDostSummary(token, { fresh: c.req.query('fresh') === '1' });
+      return c.json({ summary });
+    } catch (error) {
+      return driverDostErrorResponse(c, error);
     }
   });
 

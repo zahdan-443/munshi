@@ -21,6 +21,7 @@
     "check": "npm run lint && npm run test && npm run build"
   },
   "dependencies": {
+    "firebase": "^12.19.0",
     "hono": "^4.7.0",
     "lucide-react": "^0.546.0",
     "react": "^19.0.0",

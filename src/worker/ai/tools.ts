@@ -14,7 +14,16 @@ import {
   updateLead,
   updateTask,
 } from '../db';
+import { getDriverDostSummary, searchDriverDost } from '../driverDost';
 import { asString, truncate } from '../utils';
+
+export interface ToolContext {
+  driverDost?: {
+    token: string;
+    uid: string;
+    email: string;
+  };
+}
 
 export interface ToolDeclaration {
   name: string;
@@ -166,6 +175,26 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
     description: 'List saved content drafts.',
     parameters: { type: 'OBJECT', properties: {} },
   },
+  {
+    name: 'driver_dost_overview',
+    description:
+      'Read a live READ-ONLY summary from Driver Dost: bilties, trips, fleet, khata/ledger receivables and payables, cashbook, khata bills, Adda pending items and Warraich Mini Mazda. Use it before answering questions about live business operations or money. Report recorded figures exactly. Never write, edit or delete anything in Driver Dost, and never set, guess or suggest any freight rate.',
+    parameters: { type: 'OBJECT', properties: {} },
+  },
+  {
+    name: 'driver_dost_search',
+    description:
+      'Search live READ-ONLY Driver Dost records (read-only). Search bilties, ledger accounts and entries, cashbook, khata bills and Adda records by bilty number, party name, city, vehicle, date or keyword. Report recorded data exactly; never invent figures or suggest rates.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: { type: 'STRING', description: 'Bilty number, party name, city, vehicle number, date (YYYY-MM-DD) or keyword to search.' },
+        type: { type: 'STRING', description: 'all, bilties, ledger, cashbook, bills or adda. Defaults to all.' },
+        limit: { type: 'STRING', description: 'Maximum results (1-25). Defaults to 12.' },
+      },
+      required: ['query'],
+    },
+  },
 ];
 
 const MAX_TOOL_RESULT_CHARS = 6000;
@@ -207,6 +236,7 @@ export async function executeTool(
   db: D1Database,
   name: string,
   args: Record<string, unknown>,
+  context: ToolContext = {},
 ): Promise<unknown> {
   switch (name) {
     case 'search_business_knowledge': {
@@ -386,6 +416,54 @@ export async function executeTool(
           status: draft.status,
         })),
       };
+    }
+
+    case 'driver_dost_overview': {
+      const token = context.driverDost?.token;
+      if (!token) {
+        return {
+          ok: false,
+          connected: false,
+          error:
+            'Driver Dost is not connected. Ask the owner to connect Driver Dost (read-only) in Munshi Settings.',
+        };
+      }
+      try {
+        const summary = await getDriverDostSummary(token);
+        return compact({ ok: true, read_only: true, summary });
+      } catch (error) {
+        return {
+          ok: false,
+          connected: false,
+          error: error instanceof Error ? error.message : 'Could not read Driver Dost.',
+        };
+      }
+    }
+
+    case 'driver_dost_search': {
+      const token = context.driverDost?.token;
+      if (!token) {
+        return {
+          ok: false,
+          connected: false,
+          error:
+            'Driver Dost is not connected. Ask the owner to connect Driver Dost (read-only) in Munshi Settings.',
+        };
+      }
+      const query = asString(args.query, 120);
+      if (!query) return { ok: false, error: 'Search query is required.' };
+      const type = asString(args.type, 20) || 'all';
+      const limit = Math.min(Math.max(1, Number.parseInt(asString(args.limit || '12', 5), 10) || 12), 25);
+      try {
+        const result = await searchDriverDost(token, query, type, limit);
+        return compact({ ok: true, read_only: true, ...result });
+      } catch (error) {
+        return {
+          ok: false,
+          connected: false,
+          error: error instanceof Error ? error.message : 'Could not search Driver Dost.',
+        };
+      }
     }
 
     default:

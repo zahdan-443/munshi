@@ -14,6 +14,7 @@ Built for **$0**: Cloudflare Workers + D1 + static assets (free tier) and Google
 - **Voice first** — tap the mic to speak (Web Speech API), and Munshi reads replies aloud on your phone.
 - **Business brain** — seeded with Warraich Goods Transport's profile, services, fleet, routes and policies from the website, plus anything you add in **Knowledge**.
 - **Tools for real work** — Munshi can create tasks, save notes, track leads in a pipeline, and save content drafts (Facebook, YouTube, SEO…) using Gemini function calling.
+- **Driver Dost (read-only)** — connect your Driver Dost account with Google in Settings and ask Munshi about live bilties, trips, fleet, receivables/payables, cashbook, khata bills and Adda/Mini Mazda records. Munshi can read recorded figures only; it can never edit or delete anything in Driver Dost.
 - **Desk** — tasks with due dates and priorities, notes, and a customer lead pipeline with follow-up dates.
 - **Growth studio** — content drafts for posts, scripts and campaigns, drafted for you to review and send yourself.
 - **Briefings** — a Cloudflare cron creates morning (6:00 PKT) and evening (18:00 PKT) briefings from your open tasks, due follow-ups and counts.
@@ -24,7 +25,8 @@ Built for **$0**: Cloudflare Workers + D1 + static assets (free tier) and Google
 - **Never set, guess, suggest, estimate or negotiate freight rates.** Rates are decided only by you. If a rate is needed in a draft, Munshi writes `[RATE BY OWNER]` and says you will confirm it. This rule is built into every system prompt and tool description.
 - **Never send messages or post publicly.** Munshi drafts; you review and send.
 - **Never talk to customers directly.** It is your private assistant, not a customer-service bot.
-- **Never pretend to see Driver Dost records** until the read-only connection is actually enabled.
+- **Never pretend to see Driver Dost records.** If Driver Dost is not connected, Munshi says so instead of guessing. When connected, it reports recorded figures exactly and never estimates a new rate from them.
+- **Never write to Driver Dost.** The connection uses read-only Firestore REST reads (list/get/structured read query) only. There are no create, update or delete calls.
 - **Never ask for CNIC, OTPs, bank passwords or card details.**
 
 ## Architecture
@@ -37,7 +39,8 @@ Cloudflare Worker (Hono)
    ├── serves the PWA static assets
    ├── owner login → HMAC-signed HttpOnly session cookie
    ├── /api/* → chats, tasks, notes, leads, drafts, knowledge, briefing
-   ├── Gemini 2.5 Flash (REST, function calling) ── rate-safety prompt + tools
+   ├── Gemini (REST, function calling) ── rate-safety prompt + tools
+   │     └── read-only Driver Dost tools (Google Firebase ID token → Firestore REST)
    ├── D1 (SQLite) ── chats, messages, tasks, notes, leads, drafts, knowledge, briefings, audit
    └── Cron (morning + evening PKT) → creates briefings
 ```
@@ -45,6 +48,7 @@ Cloudflare Worker (Hono)
 - **Frontend:** React 19, Vite, TypeScript, lucide icons, hand-written CSS (no UI framework).
 - **Backend:** Cloudflare Workers, Hono, D1 migrations in `migrations/`.
 - **AI:** Google Gemini free tier (`gemini-3.5-flash-lite`, configurable via `GEMINI_MODEL`). Function calling for tools.
+- **Driver Dost:** Firebase Web SDK Google sign-in (owner account only) for a short-lived ID token; the Worker calls Firestore REST read-only endpoints with that token. No service account or extra secret is needed.
 - **Voice:** browser Web Speech API (`SpeechRecognition` + `speechSynthesis`), so there is no paid speech service.
 
 ## Repository layout
@@ -54,7 +58,7 @@ migrations/0001_initial.sql   D1 schema
 scripts/seed.sql              Business knowledge seed (website data, no rates)
 scripts/make-icons.mjs        Generates PNG PWA icons (no native deps)
 src/shared/types.ts           Shared API types
-src/worker/                   Worker: auth, db, Gemini + tools + prompt, Hono routes, cron
+src/worker/                   Worker: auth, db, Driver Dost read-only client, Gemini + tools + prompt, Hono routes, cron
 src/client/                   PWA: App shell, Chat, Desk, Growth, Knowledge, Settings, i18n, speech
 docs/SETUP.md                 Step-by-step setup from a phone ($0)
 docs/SECURITY.md              Security model and hardening checklist

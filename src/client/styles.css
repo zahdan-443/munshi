@@ -1736,3 +1736,51 @@ html[dir='rtl'] .send-btn svg {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Driver Dost connection ---------- */
+
+.dd-connected {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dd-connected-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dd-email {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.dd-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dd-stat {
+  background: #f7f2e8;
+  border: 1px solid #e8dfcd;
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dd-stat span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.dd-stat strong {
+  font-size: 14px;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}

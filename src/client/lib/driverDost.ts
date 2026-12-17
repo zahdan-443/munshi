@@ -1,0 +1,226 @@
+import type { Language } from '../../shared/types';
+
+/**
+ * Driver Dost read-only connection.
+ *
+ * Uses Driver Dost's public Firebase Web config and Google sign-in. The Firebase
+ * session stays on this device (managed by Firebase Auth); Munshi sends a
+ * short-lived ID token with API requests so the Worker can read Driver Dost
+ * (Firestore) data. Nothing is written to Driver Dost.
+ */
+export const DRIVER_DOST_OWNER_EMAIL = 'warraichgoods43@gmail.com';
+
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyB2i8AWa0O2fr2CtMvd5HWR94hOzCYBUls',
+  authDomain: 'warraich-goods.firebaseapp.com',
+  projectId: 'warraich-goods',
+  storageBucket: 'warraich-goods.firebasestorage.app',
+  messagingSenderId: '805249879186',
+  appId: '1:805249879186:web:0ccfeaa631bb1a07e5ea4b',
+};
+
+const CONNECTED_FLAG = 'munshi_driver_dost_connected';
+const REDIRECT_FLAG = 'munshi_driver_dost_redirect';
+
+type FirebaseAuth = import('firebase/auth').Auth;
+
+let authPromise: Promise<FirebaseAuth | null> | null = null;
+
+function setFlag(value: boolean): void {
+  try {
+    if (value) window.localStorage.setItem(CONNECTED_FLAG, '1');
+    else window.localStorage.removeItem(CONNECTED_FLAG);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function driverDostFlagSet(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(CONNECTED_FLAG) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function redirectPending(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(REDIRECT_FLAG) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setRedirectPending(value: boolean): void {
+  try {
+    if (value) window.sessionStorage.setItem(REDIRECT_FLAG, '1');
+    else window.sessionStorage.removeItem(REDIRECT_FLAG);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function loadAuth(): Promise<FirebaseAuth | null> {
+  if (typeof window === 'undefined') return null;
+  if (!authPromise) {
+    authPromise = (async () => {
+      try {
+        const [{ getApps, initializeApp }, authMod] = await Promise.all([
+          import('firebase/app'),
+          import('firebase/auth'),
+        ]);
+        const app = getApps().find((item) => item.name === 'munshi-driver-dost') ??
+          initializeApp(FIREBASE_CONFIG, 'munshi-driver-dost');
+        const auth = authMod.getAuth(app);
+        try {
+          const redirectResult = await authMod.getRedirectResult(auth);
+          const user = redirectResult?.user;
+          if (user) {
+            if ((user.email ?? '').toLowerCase() === DRIVER_DOST_OWNER_EMAIL) {
+              setFlag(true);
+            } else {
+              await authMod.signOut(auth).catch(() => undefined);
+              setFlag(false);
+            }
+          }
+          setRedirectPending(false);
+        } catch {
+          // No redirect sign-in in progress.
+          setRedirectPending(false);
+        }
+        auth.onAuthStateChanged((user) => {
+          if (user) setFlag(true);
+          else if (!redirectPending()) setFlag(false);
+        });
+        return auth;
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return authPromise;
+}
+
+export interface DriverDostUser {
+  uid: string;
+  email: string;
+}
+
+export async function currentDriverDostUser(): Promise<DriverDostUser | null> {
+  if (!driverDostFlagSet() && !redirectPending()) return null;
+  const auth = await loadAuth();
+  if (!auth) return null;
+  try {
+    await auth.authStateReady?.();
+  } catch {
+    // ignore
+  }
+  const user = auth.currentUser;
+  if (!user) {
+    setFlag(false);
+    return null;
+  }
+  return { uid: user.uid, email: user.email ?? '' };
+}
+
+export async function getDriverDostToken(forceRefresh = false): Promise<string | null> {
+  if (!driverDostFlagSet()) return null;
+  const auth = await loadAuth();
+  if (!auth) return null;
+  try {
+    await auth.authStateReady?.();
+  } catch {
+    // ignore
+  }
+  const user = auth.currentUser;
+  if (!user) {
+    setFlag(false);
+    return null;
+  }
+  try {
+    return await user.getIdToken(forceRefresh);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Opens Google sign-in for Driver Dost. Returns the signed-in user, or null if
+ * the browser is redirecting to Google to finish sign-in.
+ */
+export async function connectDriverDost(): Promise<DriverDostUser | null> {
+  const auth = await loadAuth();
+  if (!auth) throw new Error('auth_unavailable');
+  const mod = await import('firebase/auth');
+  const provider = new mod.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    const result = await mod.signInWithPopup(auth, provider);
+    const user = result.user;
+    if ((user.email ?? '').toLowerCase() !== DRIVER_DOST_OWNER_EMAIL) {
+      await mod.signOut(auth).catch(() => undefined);
+      setFlag(false);
+      const err = new Error('not_owner') as Error & { code?: string };
+      err.code = 'not_owner';
+      throw err;
+    }
+    setFlag(true);
+    return { uid: user.uid, email: user.email ?? '' };
+  } catch (error) {
+    const code = (error as { code?: string })?.code ?? '';
+    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      setRedirectPending(true);
+      await mod.signInWithRedirect(auth, provider);
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function disconnectDriverDost(): Promise<void> {
+  const auth = await loadAuth();
+  if (auth) {
+    const mod = await import('firebase/auth');
+    await mod.signOut(auth).catch(() => undefined);
+  }
+  setFlag(false);
+}
+
+export type DriverDostErrorKey =
+  | 'dd.errDomain'
+  | 'dd.errProvider'
+  | 'dd.errClosed'
+  | 'dd.errPopup'
+  | 'dd.errNetwork'
+  | 'dd.errNotOwner'
+  | 'dd.errSession'
+  | 'dd.errGeneric';
+
+export function driverDostErrorKey(error: unknown): DriverDostErrorKey {
+  const code = String((error as { code?: unknown })?.code ?? '');
+  const message = error instanceof Error ? error.message : '';
+  if (code === 'auth/unauthorized-domain') return 'dd.errDomain';
+  if (code === 'auth/operation-not-allowed') return 'dd.errProvider';
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'dd.errClosed';
+  if (code === 'auth/popup-blocked') return 'dd.errPopup';
+  if (code === 'auth/network-request-failed') return 'dd.errNetwork';
+  if (code === 'not_owner' || code === 'driver_dost_forbidden' || message.includes('owner account')) {
+    return 'dd.errNotOwner';
+  }
+  if (code === 'invalid_token' || code === 'driver_dost_auth' || code === 'not_connected') {
+    return 'dd.errSession';
+  }
+  return 'dd.errGeneric';
+}
+
+export function formatDriverDostAmount(value: number, language: Language): string {
+  const rounded = Math.round(value);
+  try {
+    const formatted = new Intl.NumberFormat('en-PK', { maximumFractionDigits: 0 }).format(rounded);
+    return language === 'ur' ? `${formatted} روپے` : `Rs ${formatted}`;
+  } catch {
+    return `Rs ${rounded}`;
+  }
+}

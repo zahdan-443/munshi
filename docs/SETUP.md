@@ -207,6 +207,23 @@ Then sign in and open the chat tab: the new briefing card appears and the dot on
 
 ---
 
+## 8b. Connect Driver Dost (read-only)
+
+Munshi can read your live Driver Dost data without adding any secret or service account:
+
+1. In **Firebase Console** (project `warraich-goods`): **Authentication → Settings → Authorized domains → Add domain** and add your Worker host (for this deployment: `munshi.warraichgoods43.workers.dev`). This is a one-time step and does not change Driver Dost.
+2. In Munshi on your phone: **Settings → Driver Dost (read-only) → Connect Driver Dost**.
+3. Sign in with the Driver Dost owner Google account (`warraichgoods43@gmail.com`). Other accounts are rejected.
+4. After connecting you should see the connected email and a quick summary (bilties, to receive, to pay, vehicles). Ask Munshi: “Aaj ka hisaab batao” or “Kitne bilty pending hain?”
+
+Notes:
+- The connection is **read-only**. Munshi uses Firestore list/get/structured read queries only; nothing in Driver Dost is ever created, updated or deleted.
+- The Google/Firebase session is kept on that device by Firebase Auth. Munshi sends a short-lived ID token with API requests; the Worker never stores it in D1.
+- Tap **Disconnect** to sign out of the Driver Dost connection on that device. Sign-in sessions expire; Munshi will ask you to reconnect in Settings.
+- If sign-in says the domain is not authorized, repeat step 1 and check the domain exactly matches the URL you opened.
+
+---
+
 ## 9. Troubleshooting
 
 | Symptom | Fix |
@@ -220,6 +237,9 @@ Then sign in and open the chat tab: the new briefing card appears and the dot on
 | `wrangler d1 create` complains about the placeholder ID | You can still run it if wrangler accepts the name; otherwise create the DB in the dashboard and paste its ID into `wrangler.toml`. |
 | Local `wrangler dev` fails on Android with “Unsupported platform” | Local Workers runtime (workerd) does not support Android. Deploy through GitHub Actions or from a Linux/Mac/Windows machine; the Node-based tests (`npm test`) still run on the phone. |
 | Forgot passcode | `npm run cf -- secret put MUNSHI_PASSCODE` with a new value. Existing sessions stay valid until they expire; rotate `SESSION_SECRET` too to sign everyone out. |
+| Driver Dost says “Google sign-in is blocked for this domain” | Add your exact Worker domain in Firebase Console → Authentication → Settings → Authorized domains, then try Connect again. |
+| Driver Dost says “session expired” | Open Settings, tap Disconnect, then Connect Driver Dost again. |
+| Driver Dost says “only the owner account” | Sign in with `warraichgoods43@gmail.com`; other Google accounts cannot read Driver Dost data. |
 
 ---
 

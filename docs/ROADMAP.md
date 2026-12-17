@@ -4,7 +4,7 @@
 
 - [x] Cloudflare Worker + D1 + React PWA scaffold, MIT license, $0 stack
 - [x] Owner passcode login with signed HttpOnly session cookie
-- [x] Gemini 2.5 Flash chat with function calling and rate-safety prompt
+- [x] Gemini chat with function calling and rate-safety prompt
 - [x] Seeded business knowledge from the Warraich Goods Transport website
 - [x] Voice input and spoken replies (Web Speech API, `ur-PK` / `en-US`)
 - [x] English, Urdu and Roman Urdu UI and assistant replies
@@ -27,11 +27,12 @@
 
 Goal: answer questions about live operations and money **without ever writing to Driver Dost**.
 
-- [ ] Google sign-in inside Munshi Settings to obtain a Firebase ID token (stored encrypted/never in localStorage plaintext; short sessions)
-- [ ] Read-only Firestore REST reads under `users/{uid}/...` using the existing Driver Dost security rules
-- [ ] AI tools (read-only): today's trips, open bilties, receivables/payables, vehicle P&L summaries, recent khata entries
-- [ ] Clear "disconnected / connected read-only" status; no write tools
-- [ ] Tests confirming zero write calls; audit log of reads
+- [x] Google sign-in inside Munshi Settings (Firebase Web SDK) to obtain a short-lived Firebase ID token; owner account only
+- [x] Read-only Firestore REST reads under `branches/{branchId}/...` and `users/{uid}/...` using the existing Driver Dost security rules
+- [x] AI tools (read-only): bilties, trips, fleet, Adda/Mini Mazda, ledger receivables/payables, cashbook, khata bills; plus record search
+- [x] Clear "disconnected / connected read-only" status; no write tools or write parameters
+- [x] Tests confirming zero write calls and that Driver Dost tools expose no rate/price parameters
+- [ ] Audit log of Driver Dost reads
 - [ ] Only after that: optional write-back with explicit per-action confirmation
 
 ## v0.4 — Documents & growth helpers

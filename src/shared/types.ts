@@ -160,3 +160,113 @@ export interface CreateKnowledgeInput {
 export interface BriefingResponse {
   briefing: Briefing | null;
 }
+
+// ---------- Driver Dost (read-only) ----------
+
+export interface DriverDostBranch {
+  id: string;
+  nameEn: string;
+  nameUr: string;
+  active: boolean;
+  addaFlavor: 'standard' | 'mini_mazda';
+}
+
+export interface DriverDostStatusResponse {
+  connected: boolean;
+  email?: string;
+  uid?: string;
+  branches?: DriverDostBranch[];
+}
+
+export interface DriverDostBiltySummary {
+  biltyNo: string;
+  date: string;
+  vehicleNo: string;
+  route: string;
+  party: string;
+  goods: string;
+  weight: string;
+  total: number;
+  advance: number;
+  balance: number;
+  paymentType: string;
+  branch: string;
+}
+
+export interface DriverDostLedgerAccountSummary {
+  name: string;
+  phone: string;
+  balance: number;
+  dueDate: string;
+  kind: string;
+}
+
+export interface DriverDostSummary {
+  connected: true;
+  email: string;
+  fetchedAt: string;
+  branches: DriverDostBranch[];
+  operations: {
+    bilties: {
+      count: number;
+      totalFreight: number;
+      totalAdvance: number;
+      totalBalance: number;
+      paidCount: number;
+      toPayCount: number;
+      recent: DriverDostBiltySummary[];
+    };
+    miniMazda: {
+      biltiesCount: number;
+      freightTotal: number;
+      balanceDue: number;
+      ordersCount: number;
+      driversCount: number;
+      income: number;
+      expense: number;
+      net: number;
+    };
+    trips: {
+      count: number;
+      totalCost: number;
+      totalIncome: number;
+      totalProfit: number;
+    };
+    fleet: {
+      vehiclesCount: number;
+      vehicles: Array<{ reg: string; model: string; capacity: number; owner: string }>;
+      driversCount: number;
+      fuelEntriesCount: number;
+    };
+    adda: {
+      pendingFreightCount: number;
+      pendingFreightTotal: number;
+      pendingCommissionCount: number;
+      pendingCommissionTotal: number;
+      unpaidBillsCount: number;
+      unpaidBillsTotal: number;
+      partiesCount: number;
+    };
+  };
+  money: {
+    ledger: {
+      accountsCount: number;
+      totalReceivable: number;
+      totalPayable: number;
+      netBalance: number;
+      topReceivables: DriverDostLedgerAccountSummary[];
+      topPayables: DriverDostLedgerAccountSummary[];
+    };
+    cashbook: {
+      totalIn: number;
+      totalOut: number;
+      net: number;
+      thisMonthIn: number;
+      thisMonthOut: number;
+    };
+    khataBills: {
+      unpaidCount: number;
+      outstandingTotal: number;
+    };
+  };
+}

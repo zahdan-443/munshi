@@ -1,17 +1,28 @@
 import { useEffect, useState } from 'react';
 import {
+  Database,
   Download,
   Info,
   Languages,
   LogOut,
+  RefreshCw,
   ShieldAlert,
   Smartphone,
   Sparkles,
+  Unlink,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { Language } from '../../shared/types';
+import type { DriverDostSummary, Language } from '../../shared/types';
 import { ApiError, api, exportUrl } from '../lib/api';
+import {
+  connectDriverDost,
+  currentDriverDostUser,
+  disconnectDriverDost,
+  driverDostErrorKey,
+  formatDriverDostAmount,
+  type DriverDostUser,
+} from '../lib/driverDost';
 import { languageOptions, tr } from '../lib/i18n';
 import { speechOutputSupported } from '../lib/speech';
 import { Badge, ErrorBanner } from './ui';
@@ -44,6 +55,12 @@ export function SettingsView(props: {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState<boolean>(isStandalone);
   const [showInstallHelp, setShowInstallHelp] = useState(false);
+  const [ddUser, setDdUser] = useState<DriverDostUser | null>(null);
+  const [ddSummary, setDdSummary] = useState<DriverDostSummary | null>(null);
+  const [ddChecking, setDdChecking] = useState(true);
+  const [ddBusy, setDdBusy] = useState(false);
+  const [ddLoadingSummary, setDdLoadingSummary] = useState(false);
+  const [ddErrorKey, setDdErrorKey] = useState('');
 
   useEffect(() => {
     const onPrompt = (event: Event) => {
@@ -62,6 +79,91 @@ export function SettingsView(props: {
       window.removeEventListener('appinstalled', onInstalled);
     };
   }, []);
+
+  const loadDriverDostSummary = async (fresh: boolean) => {
+    setDdLoadingSummary(true);
+    try {
+      const data = await api.driverDostSummary(fresh);
+      setDdSummary(data.summary);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'unauthorized') {
+        props.onUnauthorized();
+        return;
+      }
+      setDdSummary(null);
+    } finally {
+      setDdLoadingSummary(false);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const user = await currentDriverDostUser();
+        if (cancelled) return;
+        if (!user) return;
+        setDdUser(user);
+        const status = await api.driverDostStatus();
+        if (cancelled) return;
+        if (!status.connected) {
+          setDdUser(null);
+          return;
+        }
+        void loadDriverDostSummary(false);
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.code === 'unauthorized') {
+          props.onUnauthorized();
+          return;
+        }
+        setDdUser(null);
+        setDdErrorKey(driverDostErrorKey(err));
+      } finally {
+        if (!cancelled) setDdChecking(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const connectDd = async () => {
+    if (ddBusy) return;
+    setDdBusy(true);
+    setDdErrorKey('');
+    try {
+      const user = await connectDriverDost();
+      if (!user) return;
+      setDdUser(user);
+      const status = await api.driverDostStatus();
+      if (!status.connected) {
+        setDdUser(null);
+        return;
+      }
+      await loadDriverDostSummary(true);
+    } catch (err) {
+      setDdUser(null);
+      setDdSummary(null);
+      setDdErrorKey(driverDostErrorKey(err));
+    } finally {
+      setDdBusy(false);
+    }
+  };
+
+  const disconnectDd = async () => {
+    if (ddBusy) return;
+    setDdBusy(true);
+    setDdErrorKey('');
+    try {
+      await disconnectDriverDost();
+    } finally {
+      setDdUser(null);
+      setDdSummary(null);
+      setDdBusy(false);
+    }
+  };
 
   const install = async () => {
     if (deferredPrompt) {
@@ -169,6 +271,81 @@ export function SettingsView(props: {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="card settings-card">
+        <div className="settings-card-head">
+          <Database size={19} aria-hidden="true" />
+          <div>
+            <h2>{t('settings.driverDost')}</h2>
+            <p>{t('settings.driverDostHint')}</p>
+          </div>
+        </div>
+        {ddErrorKey ? <ErrorBanner message={t(ddErrorKey)} onDismiss={() => setDdErrorKey('')} /> : null}
+        {ddChecking ? (
+          <p className="hint-line">{t('common.loading')}</p>
+        ) : ddUser ? (
+          <div className="dd-connected">
+            <div className="dd-connected-head">
+              <Badge tone="green">{t('settings.driverDostConnected')}</Badge>
+              <span className="dd-email">{ddUser.email}</span>
+            </div>
+            {ddLoadingSummary ? (
+              <p className="hint-line">{t('settings.driverDostLoading')}</p>
+            ) : ddSummary ? (
+              <div className="dd-stats">
+                <div className="dd-stat">
+                  <span>{t('dd.bilties')}</span>
+                  <strong>{ddSummary.operations.bilties.count}</strong>
+                </div>
+                <div className="dd-stat">
+                  <span>{t('dd.toReceive')}</span>
+                  <strong>{formatDriverDostAmount(ddSummary.money.ledger.totalReceivable, language)}</strong>
+                </div>
+                <div className="dd-stat">
+                  <span>{t('dd.toPay')}</span>
+                  <strong>{formatDriverDostAmount(ddSummary.money.ledger.totalPayable, language)}</strong>
+                </div>
+                <div className="dd-stat">
+                  <span>{t('dd.vehicles')}</span>
+                  <strong>{ddSummary.operations.fleet.vehiclesCount}</strong>
+                </div>
+              </div>
+            ) : null}
+            <p className="hint-line">{t('settings.driverDostReadOnly')}</p>
+            <div className="settings-actions">
+              <button
+                type="button"
+                className="btn btn-outline btn-block"
+                onClick={() => void loadDriverDostSummary(true)}
+                disabled={ddLoadingSummary}
+              >
+                <RefreshCw size={16} aria-hidden="true" /> {t('settings.driverDostRefresh')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger-outline btn-block"
+                onClick={() => void disconnectDd()}
+                disabled={ddBusy}
+              >
+                <Unlink size={16} aria-hidden="true" /> {t('settings.driverDostDisconnect')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="settings-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-block"
+              onClick={() => void connectDd()}
+              disabled={ddBusy}
+            >
+              <Database size={17} aria-hidden="true" />{' '}
+              {ddBusy ? t('settings.driverDostConnecting') : t('settings.driverDostConnect')}
+            </button>
+            <p className="hint-line">{t('settings.driverDostSetup')}</p>
+          </div>
+        )}
       </div>
 
       <div className="card settings-card rate-card">

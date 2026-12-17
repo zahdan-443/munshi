@@ -9,6 +9,8 @@ import type {
   CreateLeadInput,
   CreateNoteInput,
   CreateTaskInput,
+  DriverDostStatusResponse,
+  DriverDostSummary,
   Draft,
   KnowledgeEntry,
   Lead,
@@ -16,6 +18,7 @@ import type {
   Note,
   Task,
 } from '../../shared/types';
+import { getDriverDostToken } from './driverDost';
 
 export class ApiError extends Error {
   status: number;
@@ -30,14 +33,17 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    ...((init?.headers as Record<string, string> | undefined) ?? {}),
+  };
+  const driverDostToken = await getDriverDostToken().catch(() => null);
+  if (driverDostToken) headers['x-driver-dost-token'] = driverDostToken;
   try {
     response = await fetch(path, {
       credentials: 'same-origin',
-      headers: {
-        'content-type': 'application/json',
-        ...(init?.headers ?? {}),
-      },
       ...init,
+      headers,
     });
   } catch {
     throw new ApiError('Could not reach Munshi. Check your connection.', 0, 'network');
@@ -128,6 +134,10 @@ export const api = {
     }),
   deleteKnowledge: (id: string) =>
     request<{ ok: boolean }>(`/api/knowledge/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  driverDostStatus: () => request<DriverDostStatusResponse>('/api/driver-dost/status'),
+  driverDostSummary: (fresh = false) =>
+    request<{ summary: DriverDostSummary }>(`/api/driver-dost/summary${fresh ? '?fresh=1' : ''}`),
 
   briefing: () => request<{ briefing: Briefing | null }>('/api/briefing'),
   markBriefingRead: (id: string) =>

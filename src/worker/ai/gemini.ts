@@ -1,8 +1,9 @@
 import type { Language, Message } from '../../shared/types';
 import { searchKnowledge } from '../db';
 import type { Env } from '../env';
+import { decodeFirebaseToken, isDriverDostOwner } from '../driverDost';
 import { buildSystemPrompt, RATE_SAFETY_RULE } from './prompt';
-import { executeTool, TOOL_DECLARATIONS } from './tools';
+import { executeTool, TOOL_DECLARATIONS, type ToolContext } from './tools';
 
 interface GeminiPart {
   text?: string;
@@ -144,10 +145,15 @@ function fakeReply(language: Language, userText: string): string {
   return `${intro[language]} ${rest[language]}\n\n> ${userText.slice(0, 160)}`;
 }
 
+export interface AssistantOptions {
+  driverDostToken?: string;
+}
+
 export async function runAssistant(
   env: Env,
   messages: Message[],
   language: Language,
+  options: AssistantOptions = {},
 ): Promise<AssistantResult> {
   const lastUser = [...messages].reverse().find((message) => message.role === 'user');
   if (!lastUser) throw new AiRequestError('No user message found.', 400);
@@ -157,7 +163,18 @@ export async function runAssistant(
   }
 
   const knowledge = await searchKnowledge(env.DB, lastUser.content, 5);
-  const systemPrompt = buildSystemPrompt({ language, knowledge });
+  const ddIdentity = options.driverDostToken ? decodeFirebaseToken(options.driverDostToken) : null;
+  const ddConnected = Boolean(ddIdentity && isDriverDostOwner(ddIdentity));
+  const toolContext: ToolContext = ddConnected
+    ? {
+        driverDost: {
+          token: options.driverDostToken as string,
+          uid: ddIdentity!.uid,
+          email: ddIdentity!.email,
+        },
+      }
+    : {};
+  const systemPrompt = buildSystemPrompt({ language, knowledge, driverDostConnected: ddConnected });
   const contents = mergeHistory(messages);
   const toolCalls: string[] = [];
 
@@ -184,7 +201,7 @@ export async function runAssistant(
       toolCalls.push(name);
       let result: unknown;
       try {
-        result = await executeTool(env.DB, name, call.args ?? {});
+        result = await executeTool(env.DB, name, call.args ?? {}, toolContext);
       } catch (error) {
         result = {
           ok: false,

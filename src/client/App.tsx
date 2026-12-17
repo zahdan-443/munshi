@@ -69,7 +69,7 @@ export default function App() {
 
   useEffect(() => {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
     }
   }, []);
 

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Download,
   Info,
   Languages,
   LogOut,
   ShieldAlert,
+  Smartphone,
   Sparkles,
   Volume2,
   VolumeX,
@@ -14,6 +15,18 @@ import { ApiError, api, exportUrl } from '../lib/api';
 import { languageOptions, tr } from '../lib/i18n';
 import { speechOutputSupported } from '../lib/speech';
 import { Badge, ErrorBanner } from './ui';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+function isStandalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  const media = window.matchMedia?.('(display-mode: standalone)').matches ?? false;
+  const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return media || iosStandalone;
+}
 
 export function SettingsView(props: {
   language: Language;
@@ -28,6 +41,42 @@ export function SettingsView(props: {
   const t = (key: string) => tr(language, key);
   const [error, setError] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState<boolean>(isStandalone);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+
+  useEffect(() => {
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      setDeferredPrompt(event as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setInstalled(true);
+      setDeferredPrompt(null);
+      setShowInstallHelp(false);
+    };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const install = async () => {
+    if (deferredPrompt) {
+      try {
+        await deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice.outcome === 'accepted') setInstalled(true);
+      } catch {
+        setShowInstallHelp(true);
+      }
+      setDeferredPrompt(null);
+      return;
+    }
+    setShowInstallHelp(true);
+  };
 
   const logout = async () => {
     if (loggingOut) return;
@@ -130,6 +179,24 @@ export function SettingsView(props: {
             <p>{t('settings.rateRuleBody')}</p>
           </div>
         </div>
+      </div>
+
+      <div className="card settings-card">
+        <div className="settings-card-head">
+          <Smartphone size={19} aria-hidden="true" />
+          <div>
+            <h2>{t('settings.install')}</h2>
+            <p>{installed ? t('settings.installed') : t('settings.installHint')}</p>
+          </div>
+        </div>
+        {!installed ? (
+          <div className="settings-actions">
+            <button type="button" className="btn btn-primary btn-block" onClick={() => void install()}>
+              <Download size={17} aria-hidden="true" /> {t('settings.installButton')}
+            </button>
+            {showInstallHelp ? <p className="hint-line">{t('settings.installHelp')}</p> : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="card settings-card">

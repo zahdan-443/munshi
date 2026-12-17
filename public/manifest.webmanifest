@@ -1,14 +1,18 @@
 {
+  "id": "/",
   "name": "Munshi · منشی",
   "short_name": "Munshi",
   "description": "Private AI chief of staff for Zahdan and Warraich Goods Transport Company.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#F6F1E7",
   "theme_color": "#0F2A43",
   "lang": "en",
+  "dir": "auto",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/icons/icon-192.png",

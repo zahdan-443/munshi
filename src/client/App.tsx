@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { Bootstrap, Language, ViewName } from '../shared/types';
 import { ApiError, api } from './lib/api';
+import { completeDriverDostRedirect } from './lib/driverDost';
 import { tr } from './lib/i18n';
 import { speechOutputSupported } from './lib/speech';
 import { ChatView, type ChatSeed } from './components/ChatView';
@@ -71,6 +72,10 @@ export default function App() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
     }
+  }, []);
+
+  useEffect(() => {
+    void completeDriverDostRedirect();
   }, []);
 
   const loadBootstrap = useCallback(async () => {

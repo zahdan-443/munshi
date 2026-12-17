@@ -1784,3 +1784,11 @@ html[dir='rtl'] .send-btn svg {
   color: var(--navy);
   overflow-wrap: anywhere;
 }
+
+.dd-error-detail {
+  font-size: 11px !important;
+  text-align: left;
+  direction: ltr;
+  word-break: break-word;
+  opacity: 0.85;
+}

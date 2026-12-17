@@ -19,8 +19,10 @@ import {
   connectDriverDost,
   currentDriverDostUser,
   disconnectDriverDost,
+  driverDostErrorDetail,
   driverDostErrorKey,
   formatDriverDostAmount,
+  takeDriverDostRedirectError,
   type DriverDostUser,
 } from '../lib/driverDost';
 import { languageOptions, tr } from '../lib/i18n';
@@ -61,6 +63,7 @@ export function SettingsView(props: {
   const [ddBusy, setDdBusy] = useState(false);
   const [ddLoadingSummary, setDdLoadingSummary] = useState(false);
   const [ddErrorKey, setDdErrorKey] = useState('');
+  const [ddErrorDetail, setDdErrorDetail] = useState('');
 
   useEffect(() => {
     const onPrompt = (event: Event) => {
@@ -100,6 +103,11 @@ export function SettingsView(props: {
     let cancelled = false;
     void (async () => {
       try {
+        const redirectError = takeDriverDostRedirectError();
+        if (redirectError) {
+          setDdErrorKey(driverDostErrorKey(redirectError));
+          setDdErrorDetail(driverDostErrorDetail(redirectError));
+        }
         const user = await currentDriverDostUser();
         if (cancelled) return;
         if (!user) return;
@@ -119,6 +127,7 @@ export function SettingsView(props: {
         }
         setDdUser(null);
         setDdErrorKey(driverDostErrorKey(err));
+        setDdErrorDetail(driverDostErrorDetail(err));
       } finally {
         if (!cancelled) setDdChecking(false);
       }
@@ -133,6 +142,7 @@ export function SettingsView(props: {
     if (ddBusy) return;
     setDdBusy(true);
     setDdErrorKey('');
+    setDdErrorDetail('');
     try {
       const user = await connectDriverDost();
       if (!user) return;
@@ -144,9 +154,14 @@ export function SettingsView(props: {
       }
       await loadDriverDostSummary(true);
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'unauthorized') {
+        props.onUnauthorized();
+        return;
+      }
       setDdUser(null);
       setDdSummary(null);
       setDdErrorKey(driverDostErrorKey(err));
+      setDdErrorDetail(driverDostErrorDetail(err));
     } finally {
       setDdBusy(false);
     }
@@ -156,6 +171,7 @@ export function SettingsView(props: {
     if (ddBusy) return;
     setDdBusy(true);
     setDdErrorKey('');
+    setDdErrorDetail('');
     try {
       await disconnectDriverDost();
     } finally {
@@ -281,7 +297,16 @@ export function SettingsView(props: {
             <p>{t('settings.driverDostHint')}</p>
           </div>
         </div>
-        {ddErrorKey ? <ErrorBanner message={t(ddErrorKey)} onDismiss={() => setDdErrorKey('')} /> : null}
+        {ddErrorKey ? (
+          <ErrorBanner
+            message={t(ddErrorKey)}
+            onDismiss={() => {
+              setDdErrorKey('');
+              setDdErrorDetail('');
+            }}
+          />
+        ) : null}
+        {ddErrorDetail ? <p className="hint-line dd-error-detail" dir="ltr">{ddErrorDetail}</p> : null}
         {ddChecking ? (
           <p className="hint-line">{t('common.loading')}</p>
         ) : ddUser ? (

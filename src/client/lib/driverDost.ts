@@ -284,7 +284,14 @@ export function driverDostErrorKey(error: unknown): DriverDostErrorKey {
 export function driverDostErrorDetail(error: unknown): string {
   const code = String((error as { code?: unknown })?.code ?? '');
   const message = error instanceof Error ? error.message : String(error ?? '');
-  const detail = [code, message].filter(Boolean).join(': ');
+  const custom = (error as { customData?: { originalError?: unknown } })?.customData?.originalError;
+  const original =
+    custom instanceof Error
+      ? custom.message
+      : custom && typeof custom === 'object' && 'message' in custom
+        ? String((custom as { message?: unknown }).message ?? '')
+        : '';
+  const detail = [code, message, original].filter(Boolean).join(': ');
   return detail.slice(0, 240);
 }
 
